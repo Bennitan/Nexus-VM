@@ -1,30 +1,63 @@
-mod instruction_set; // 1. Link the file
-mod registers;       // 2. Link the file
-mod executor;        // 3. Link the file
+mod instruction_set;
+mod registers;
+mod executor;
 
-use instruction_set::NexusInstruction; // 4. Use the specific type
-use registers::RegisterFile;           // 5. Use the specific type
-use executor::execute;                 // 6. Use the specific function
+use instruction_set::NexusInstruction;
+use registers::RegisterFile;
+use executor::execute;
 
 fn main() {
     println!("--- Nexus VM Boot Sequence ---");
     let mut rf = RegisterFile::new();
 
-    // The Neural Program
+    // The Final Program: Load -> Compute -> Activate -> Store -> Halt
     let program = vec![
-        NexusInstruction::LoadMatrix { reg: "NX0".to_string(), width: 2, height: 2 }, 
-        NexusInstruction::LoadMatrix { reg: "NX1".to_string(), width: 2, height: 2 }, 
-        NexusInstruction::MatMul { out: "NX2".to_string(), a: "NX0".to_string(), b: "NX1".to_string() },
-        NexusInstruction::LoadMatrix { reg: "NX3".to_string(), width: 2, height: 2 },
-        NexusInstruction::MatAdd { out: "NX4".to_string(), a: "NX2".to_string(), b: "NX3".to_string() },
-        NexusInstruction::ApplyReLU { reg: "NX4".to_string() },
+        // 1. Load the actual CSV files
+        NexusInstruction::LoadMatrix { 
+            reg: "NX0".to_string(), 
+            path: "data.csv".to_string() 
+        }, 
+        NexusInstruction::LoadMatrix { 
+            reg: "NX1".to_string(), 
+            path: "weights.csv".to_string() 
+        }, 
+        
+        // 2. Perform Parallel Matrix Multiplication
+        NexusInstruction::MatMul { 
+            out: "NX2".to_string(), 
+            a: "NX0".to_string(), 
+            b: "NX1".to_string() 
+        },
+
+        // 3. Perform Accelerated C++ Matrix Addition (Bias Addition)
+        NexusInstruction::MatAdd { 
+            out: "NX2".to_string(), 
+            a: "NX2".to_string(), 
+            b: "NX1".to_string() 
+        },
+        
+        // 4. Apply ReLU Activation
+        NexusInstruction::ApplyReLU { reg: "NX2".to_string() },
+
+        // 5. NEW: Save the final results to a new CSV file
+        NexusInstruction::StoreMatrix { 
+            reg: "NX2".to_string(), 
+            path: "output.csv".to_string() 
+        },
+
+        // 6. System Shutdown
+        NexusInstruction::Halt,
     ];
 
+    // Execute the instruction stream
     for instr in program {
         execute(instr, &mut rf);
     }
 
-    if let Some(result) = rf.get("NX4") {
-        println!("Neural Layer Output (First element): {}", result.data[0]); 
+    // Final verification
+    if let Some(result) = rf.get("NX2") {
+        println!("--- Execution Complete ---");
+        println!("Final Result in NX2 (Top-Left Element): {}", result.data[0]);
+        println!("Full results saved to 'output.csv'.");
     }
 }
